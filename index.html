@@ -210,12 +210,22 @@
       return '小規模';
     }
 
-    function distText(lib, center) {
-      if (!center || !lib.lat || !lib.lng) return '';
+    function parseGeocode(lib) {
+      if (!lib.geocode) return null;
+      const parts = lib.geocode.split(',');
+      if (parts.length < 2) return null;
+      const lng = parseFloat(parts[0]);
+      const lat = parseFloat(parts[1]);
+      if (isNaN(lat) || isNaN(lng)) return null;
+      return { lat, lng };
+    }
+
+    function distText(geo, center) {
+      if (!center || !geo) return '';
       const R = 6371000;
-      const dLat = (lib.lat - center[0]) * Math.PI / 180;
-      const dLng = (lib.lng - center[1]) * Math.PI / 180;
-      const a = Math.sin(dLat/2)**2 + Math.cos(center[0]*Math.PI/180)*Math.cos(lib.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+      const dLat = (geo.lat - center[0]) * Math.PI / 180;
+      const dLng = (geo.lng - center[1]) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(center[0]*Math.PI/180)*Math.cos(geo.lat*Math.PI/180)*Math.sin(dLng/2)**2;
       const d = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
       return d < 1000 ? `${Math.round(d)} m` : `${(d/1000).toFixed(1)} km`;
     }
@@ -233,9 +243,10 @@
       const bounds = [];
 
       libs.forEach((lib, i) => {
+        const geo = parseGeocode(lib);
         const card = document.createElement('div');
         card.className = 'lib-card';
-        const dist = distText(lib, center);
+        const dist = distText(geo, center);
         const sz = sizeName(lib);
         const szClass = sizeLabel(lib);
         card.innerHTML = `
@@ -249,15 +260,15 @@
           </div>`;
         list.appendChild(card);
 
-        if (lib.lat && lib.lng) {
-          const marker = L.marker([lib.lat, lib.lng]);
+        if (geo) {
+          const marker = L.marker([geo.lat, geo.lng]);
           marker.bindPopup(`<b>${lib.short || lib.formal}</b><br>${lib.address || ''}`);
           marker.addTo(map);
           markers.push(marker);
-          bounds.push([lib.lat, lib.lng]);
+          bounds.push([geo.lat, geo.lng]);
 
           card.addEventListener('click', () => {
-            map.setView([lib.lat, lib.lng], 15);
+            map.setView([geo.lat, geo.lng], 15);
             marker.openPopup();
             if (activeCard) activeCard.classList.remove('active');
             card.classList.add('active');
